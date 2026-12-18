@@ -1057,6 +1057,25 @@ impl RendezvousServer {
                     });
                     Self::send_to_sink(sink, response).await;
                 }
+                Some(rendezvous_message::Union::HttpProxyRequest(req)) => {
+                    // 明文 protobuf 里带 Bearer token，必须要求本连接已加密。
+                    // Sink::is_secure() 在 146 行现成，925 行已用过。
+                    if !sink.as_ref().map_or(false, |s| s.is_secure()) {
+                        log::warn!("Dropped HttpProxyRequest from {}: not encrypted", peer_ip);
+                        let mut msg_out = RendezvousMessage::new();
+                        msg_out.set_http_proxy_response(HttpProxyResponse {
+                            error: "encrypted connection required".to_owned(),
+                            ..Default::default()
+                        });
+                        Self::send_to_sink(sink, msg_out).await;
+                        return true;
+                    }
+                    let resp = crate::http_proxy::forward(req).await;
+                    let mut msg_out = RendezvousMessage::new();
+                    msg_out.set_http_proxy_response(resp);
+                    Self::send_to_sink(sink, msg_out).await;
+                    return true;   // keep，别让 2183 行提前断连
+                }
                 _ => {}
             }
         }
