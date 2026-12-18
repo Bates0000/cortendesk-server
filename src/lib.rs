@@ -1,3 +1,4 @@
+mod http_proxy;
 mod rendezvous_server;
 pub use rendezvous_server::*;
 pub mod common;
@@ -9,3 +10,4 @@ mod webrtc_signal;
 mod version;
 
 mod stream_connection;
+
